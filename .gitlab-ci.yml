@@ -7,12 +7,32 @@ workflow:
     - if: $CI_COMMIT_BRANCH
 
 stages:
+  - validate
   - build
   - deploy
 
+.release:
+  rules: &release_rules
+    - if: '$CI_COMMIT_TAG =~ /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/'
+
+validate_release:
+  stage: validate
+  image: python:3.12-bookworm
+  tags:
+    - docker
+  rules:
+    - if: $CI_COMMIT_TAG
+  script:
+    - python ci/release.py
+    - python -m unittest discover -s ci -p 'test_release.py'
+
 build_macos:
   stage: build
+  needs:
+    - job: validate_release
+      optional: true
   rules:
+    - if: '$CI_COMMIT_TAG =~ /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/'
     - when: manual
   variables:
     GIT_SUBMODULE_STRATEGY: normal
@@ -29,16 +49,24 @@ build_macos:
     - cmake --build "$CI_PROJECT_DIR/build" --target SalinePy_wheel
     - ctest --test-dir "$CI_PROJECT_DIR/build"
     - cmake --install build --prefix install
+    - mkdir -p "$CI_PROJECT_DIR/install/wheelhouse"
     - /Users/gitlab-runner/Library/Python/3.9/bin/delocate-wheel -w ${CI_PROJECT_DIR}/install/wheelhouse ${CI_PROJECT_DIR}/build/src/python/dist/salinepy*.whl
+    - python3 ci/check_wheels.py install/wheelhouse
+    - mkdir -p release-wheels/macos
+    - cp install/wheelhouse/*.whl release-wheels/macos/
     - tar -czf darwin_arm.tar.gz install
   artifacts:
     name: darwin
     expire_in: 1 week
     paths:
       - darwin_arm.tar.gz
+      - release-wheels/macos/*.whl
 
 build_windows:
   stage: build
+  needs:
+    - job: validate_release
+      optional: true
   variables:
     GIT_SUBMODULE_STRATEGY: normal
   tags:
@@ -53,64 +81,89 @@ build_windows:
     - cmake --build "$CI_PROJECT_DIR/build" --target ALL_BUILD --config RELEASE
     - cmake --build "$CI_PROJECT_DIR/build" --target SalinePy_wheel --config RELEASE
     - ctest --build-config RELEASE --test-dir build
-    - cmake --install build --prefix install
+    - cmake --install build --prefix install --config Release
     - $WHL_FILE = (Get-Item ${CI_PROJECT_DIR}\build\src\python\dist\*.whl).FullName
     - delvewheel repair -w ${CI_PROJECT_DIR}/install/wheelhouse ${WHL_FILE}
+    - python ci/check_wheels.py install/wheelhouse
+    - New-Item -ItemType Directory -Force release-wheels/windows
+    - Copy-Item install/wheelhouse/*.whl release-wheels/windows/
     - tar -czf windows_x86.tar.gz install
   artifacts:
     name: windows_x86
     expire_in: 1 week
     paths:
       - windows_x86.tar.gz
+      - release-wheels/windows/*.whl
 
 build_linux:
   image: savannah.ornl.gov/mstdb/saline_img@sha256:7dd78d6fa1c9343744909575c8dec11cc709541e01677dc2b7a0db106121df21
   stage: build
+  needs:
+    - job: validate_release
+      optional: true
   variables:
     GIT_SUBMODULE_STRATEGY: normal
   rules:
-    - when: always
+    - when: on_success
   tags:
     - docker
   script:
     - cmake --preset linux-gcc-release
     - cmake --build --preset linux-gcc-release
     - ctest --preset linux-gcc-release  --output-on-failure
-    - cmake --build --preset linux-gcc-release --target install 
+    - cmake --install build/linux-gcc-release --prefix install
     - auditwheel repair -w ${CI_PROJECT_DIR}/install/wheelhouse --plat manylinux_2_28_x86_64 ${CI_PROJECT_DIR}/build/linux-gcc-release/src/python/dist/salinepy*.whl
+    - python ci/check_wheels.py install/wheelhouse
+    - mkdir -p release-wheels/linux
+    - cp install/wheelhouse/*.whl release-wheels/linux/
     - tar -czf linux_x86.tar.gz install
   artifacts:
     name: linux_x86
     expire_in: 1 week
     paths:
       - linux_x86.tar.gz
+      - release-wheels/linux/*.whl
 
-deploy_code:
+.publish:
   stage: deploy
-  image: savannah.ornl.gov/mstdb/saline_deploy:latest
+  image: python:3.12-bookworm
   tags:
     - docker
-  rules:
-    - if: $CI_COMMIT_BRANCH != $CI_DEFAULT_BRANCH
-      when: never
-    - when: manual
+  rules: *release_rules
   needs: [build_linux,build_windows,build_macos]
+  before_script:
+    - PACKAGE_VERSION="$(python ci/release.py)"
+    - PACKAGE_REGISTRY_URL="$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages"
+
+publish_generic:
+  extends: .publish
+  resource_group: generic-release-$CI_COMMIT_TAG
   script:
-    # Code
-    - CODE_SALINE_URL="https://code.ornl.gov/api/v4/projects/10738/packages"
-    # Upload the compiled artifacts
-    - 'curl --user "$CODE_DEPLOY:$CODE_DEPLOY_TOKEN" --upload-file darwin_arm.tar.gz  "${CODE_SALINE_URL}/generic/macos/0.0.2/darwin_arm.tar.gz"'
-    - 'curl --user "$CODE_DEPLOY:$CODE_DEPLOY_TOKEN" --upload-file windows_x86.tar.gz "${CODE_SALINE_URL}/generic/windows/0.0.2/windows_x86.tar.gz"'
-    - 'curl --user "$CODE_DEPLOY:$CODE_DEPLOY_TOKEN" --upload-file linux_x86.tar.gz "${CODE_SALINE_URL}/generic/linux/0.0.2/linux_x86.tar.gz"'
-    # Extract just the wheels to a common location
-    - tar -xzf linux_x86.tar.gz --wildcards --no-anchored '*.whl'
-    - tar -xzf darwin_arm.tar.gz --wildcards --no-anchored '*.whl'
-    - tar -xzf windows_x86.tar.gz --wildcards --no-anchored '*.whl'
-    # Loop over files in that location and upload them
-    - ls install/wheelhouse/*.whl
-    - |+
-      for wheel in `ls install/wheelhouse/*.whl`
-      do
-        echo $wheel
-        TWINE_USERNAME=$CODE_DEPLOY TWINE_PASSWORD=$CODE_DEPLOY_TOKEN python -m twine upload --repository-url ${CODE_SALINE_URL}/pypi ${wheel}
-      done
+    - >-
+      curl --fail --show-error --header "JOB-TOKEN: $CI_JOB_TOKEN"
+      --upload-file linux_x86.tar.gz
+      "$PACKAGE_REGISTRY_URL/generic/linux/$PACKAGE_VERSION/linux_x86.tar.gz"
+    - >-
+      curl --fail --show-error --header "JOB-TOKEN: $CI_JOB_TOKEN"
+      --upload-file windows_x86.tar.gz
+      "$PACKAGE_REGISTRY_URL/generic/windows/$PACKAGE_VERSION/windows_x86.tar.gz"
+    - >-
+      curl --fail --show-error --header "JOB-TOKEN: $CI_JOB_TOKEN"
+      --upload-file darwin_arm.tar.gz
+      "$PACKAGE_REGISTRY_URL/generic/macos/$PACKAGE_VERSION/darwin_arm.tar.gz"
+
+publish_python:
+  extends: .publish
+  resource_group: python-release-$CI_COMMIT_TAG
+  variables:
+    TWINE_USERNAME: gitlab-ci-token
+    TWINE_PASSWORD: $CI_JOB_TOKEN
+  script:
+    - python -m pip install --no-cache-dir twine==6.2.0
+    - >-
+      python -m twine check
+      release-wheels/linux/*.whl release-wheels/windows/*.whl release-wheels/macos/*.whl
+    - >-
+      python -m twine upload --non-interactive
+      --repository-url "$PACKAGE_REGISTRY_URL/pypi"
+      release-wheels/linux/*.whl release-wheels/windows/*.whl release-wheels/macos/*.whl
