@@ -183,8 +183,22 @@ Prerelease tags and tags without the `v` prefix fail release validation.
    this project's Generic and PyPI registries. Find them under **Deploy > Package
    registry** in GitLab. Branch and merge request pipelines do not publish.
 
-The jobs use the existing platform runners and deployment image (which must
-provide Python and `twine`). Publishing and registry reads authenticate with
+The CI environments are:
+
+| Job | Image or runner environment |
+| --- | --- |
+| `validate_release` | Official `python:3.12-bookworm`; standard library only |
+| `publish_generic` | Official `python:3.12-bookworm`; includes Python, curl, and CA certificates |
+| `publish_python` | Official `python:3.12-bookworm`; installs `twine==6.2.0` with pip |
+| `build_linux` | Custom `saline_img` image pinned by digest in `.gitlab-ci.yml` |
+| `build_macos` | Existing macOS runner and its configured Python environment |
+| `build_windows` | Existing Windows runner and its configured Python environment |
+
+The Docker runner needs access to Docker Hub for the official Python image and
+PyPI for Twine and its dependencies. The full Bookworm image supplies curl;
+the slim image is not used.
+
+Uploads authenticate with
 GitLab's automatically supplied `CI_JOB_TOKEN`; no `CODE_DEPLOY` or
 `CODE_DEPLOY_TOKEN` variables are needed. The project package registry must be
 enabled and permit the tag pipeline's user to publish. Configure protected `v*`
@@ -220,12 +234,23 @@ For private registry access, configure credentials (for example in `~/.netrc`)
 using a token with package read access. CI derives the destination from
 `CI_API_V4_URL` and `CI_PROJECT_ID`, so forks publish to their own project.
 
-Publication is not atomic across files or registries. If a job fails midway,
-retry the failed publish job while its build artifacts are still available
-(one week). Existing filenames are skipped only if their SHA256 checksums match;
-conflicting content fails the job and requires a new release version. Retry the
-publish job with the original artifacts rather than rebuilding an already
-published version, since rebuilds may produce different bytes.
+### Recovering a Failed Publication
+
+Uploads use `curl` and `twine` directly. They stop on errors and do not skip or
+compare existing registry files. Publication is not atomic across files or
+registries, so a failed job may have uploaded some files successfully.
+
+- If nothing was uploaded, fix the cause and retry the failed publish job.
+- If some files were uploaded, inspect the registry before retrying. For a release
+  that has not been distributed, remove the partially uploaded packages for that
+  version, then retry the failed job with its original build artifacts (available
+  for one week). The Generic and Python publish jobs are independent; only clean
+  up the packages belonging to the job being retried.
+- If the release is already in use or its contents need changing, bump the CMake
+  version and publish a new tag instead.
+
+Do not blindly retry a partial upload: Python uploads may reject existing files,
+and Generic uploads may create duplicates depending on the registry settings.
 
 Release helper checks can be run locally without registry credentials:
 

@@ -14,12 +14,17 @@ from release import release_version
 
 def check_metadata(wheel, expected):
     with zipfile.ZipFile(wheel) as archive:
-        metadata_files = [name for name in archive.namelist() if name.endswith(".dist-info/METADATA")]
+        metadata_files = [
+            name for name in archive.namelist()
+            if name.endswith(".dist-info/METADATA")
+        ]
         if len(metadata_files) != 1:
             raise ValueError(f"Expected one METADATA file in {wheel}")
         metadata = BytesParser().parsebytes(archive.read(metadata_files[0]))
-    if (metadata["Name"] or "").lower() != "salinepy" or (expected and metadata["Version"] != expected):
-        raise ValueError(f"Unexpected name/version in {wheel}: {metadata['Name']} {metadata['Version']}")
+    if (metadata["Name"] or "").lower() != "salinepy":
+        raise ValueError(f"Unexpected package name in {wheel}: {metadata['Name']}")
+    if expected and metadata["Version"] != expected:
+        raise ValueError(f"Expected version {expected} in {wheel}, got {metadata['Version']}")
 
 
 def check_wheels(directory):
@@ -32,8 +37,15 @@ def check_wheels(directory):
         with tempfile.TemporaryDirectory() as temporary:
             venv.create(temporary, with_pip=True)
             python = Path(temporary) / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
-            subprocess.run([str(python), "-m", "pip", "install", "--no-index", "--no-deps", str(wheel.resolve())], check=True)
-            subprocess.run([str(python), "-I", "-c", "import SalinePy; assert callable(SalinePy.Default_Data_Store)"], check=True, cwd=temporary)
+            subprocess.run(
+                [str(python), "-m", "pip", "install", "--no-index", "--no-deps", str(wheel.resolve())],
+                check=True,
+            )
+            subprocess.run(
+                [str(python), "-I", "-c", "import SalinePy; assert callable(SalinePy.Default_Data_Store)"],
+                check=True,
+                cwd=temporary,
+            )
 
 
 if __name__ == "__main__":
