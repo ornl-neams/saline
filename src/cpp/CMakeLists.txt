@@ -45,7 +45,7 @@ target_include_directories(saline-cpp
   PUBLIC
     "$<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}>"
     "$<BUILD_INTERFACE:${saline_SOURCE_DIR}/include>"
-    "$<INSTALL_INTERFACE:/${CMAKE_INSTALL_INCLUDEDIR}/${PROJECT_NAME}>"
+    "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/${PROJECT_NAME}>"
 )
 target_link_libraries(saline-cpp PRIVATE nlohmann_json::nlohmann_json)
 set_target_properties(saline-cpp PROPERTIES POSITION_INDEPENDENT_CODE TRUE)

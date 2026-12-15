@@ -82,3 +82,10 @@ if( saline_ENABLE_Fortran )
   add_test(NAME tstthermophysical_properties COMMAND tstthermophysical_properties)
   target_link_libraries(tstthermophysical_properties ForSaline saline-cpp nlohmann_json::nlohmann_json)
 endif()
+
+# Exercise the public package separately from the build-tree object libraries.
+configure_file(install/check_install.cmake.in check_install.cmake @ONLY)
+add_test(NAME saline_installed_consumer
+  COMMAND ${CMAKE_COMMAND} "-Dconfig=$<CONFIG>"
+    -P "${CMAKE_CURRENT_BINARY_DIR}/check_install.cmake"
+)

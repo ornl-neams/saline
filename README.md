@@ -110,6 +110,48 @@ The Paths used below, `$HOME/saline` and `$HOME/saline/build`, are totally arbit
 
   The option `-Dsaline_ENABLE_TESTS:BOOL=OFF` will disable testing if desired.
 
+### Installing and Using the Native Library
+
+After building, install the native library, public headers, and CMake package:
+
+```sh
+cmake --install "${saline_bld}" --prefix /path/to/saline-install \
+  --component saline_native --config Release
+```
+
+The `saline_native` component can be installed without building a Python wheel.
+An install without `--component` continues to install all enabled components.
+
+In a separate CMake project:
+
+```cmake
+find_package(saline 0.4.0 CONFIG REQUIRED)
+add_executable(my_application main.cc)
+target_link_libraries(my_application PRIVATE saline::saline)
+```
+
+Configure that project with `-DCMAKE_PREFIX_PATH=/path/to/saline-install`.
+The target supplies the include directories and C++17 requirement. Both
+`#include <saline/thermophysical_properties.hh>` and the existing unqualified
+`#include <thermophysical_properties.hh>` style are supported. Package files
+remain in `<prefix>/cmake`, and the existing `AnyNewerVersion` version matching
+policy is retained.
+
+When Saline was built with Fortran support, a consumer that enables Fortran can
+link to `saline::fortran`. This target links the native library and supplies the
+installed `.f90` interface sources for compilation with the consumer's own
+compiler. GNU Fortran consumers need `-ffree-line-length-none` for these sources,
+as in the existing build presets.
+
+With tests enabled, `saline_installed_consumer` installs the native component
+into a private staging directory, moves it, and builds/runs separate C++ and
+(when enabled) Fortran consumers against that relocated installation:
+
+```sh
+ctest --test-dir "${saline_bld}" -C Release -R saline_installed_consumer \
+  --output-on-failure
+```
+
 ### Language Extension
 
 Wrappers are generated for the [`Thermophysical_Properties`](./src/thermophysical_properties.hh) and the [`Default_Data_Store`](./src/default_data_store.hh) classes.
