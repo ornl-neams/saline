@@ -65,9 +65,13 @@ endif()
 if( saline_ENABLE_Python )
   get_target_property(SalinePy_WHEEL_DIR SalinePy SALINE_WHEEL_DIR)
   get_target_property(SalinePy_PYTHON_EXECUTABLE SalinePy SALINE_PYTHON_EXECUTABLE)
+  set(python_test_args "${SalinePy_WHEEL_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/tstSalinePython.py")
+  if(saline_ENABLE_hdf5)
+    list(APPEND python_test_args "${CMAKE_CURRENT_SOURCE_DIR}/tsth5.h5")
+  endif()
   add_test(NAME tstSalinePython
     COMMAND "${SalinePy_PYTHON_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/run_python_tests.py"
-      "${SalinePy_WHEEL_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/tstSalinePython.py"
+      ${python_test_args}
   )
 endif()
 

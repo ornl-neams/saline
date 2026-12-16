@@ -8,7 +8,7 @@ import tempfile
 import venv
 
 
-def run_tests(wheel_directory, test_file):
+def run_tests(wheel_directory, test_file, hdf5_file=None):
     wheels = sorted(Path(wheel_directory).glob("*.whl"))
     if len(wheels) != 1:
         raise ValueError(f"Expected exactly one wheel in {wheel_directory}; build SalinePy_wheel first")
@@ -24,6 +24,15 @@ def run_tests(wheel_directory, test_file):
             cwd=temporary,
             check=True,
         )
+        if hdf5_file:
+            subprocess.run(
+                [str(python), "-I", "-c",
+                 "import sys, SalinePy; data = SalinePy.Default_Data_Store(); "
+                 "data.load(sys.argv[1]); assert data.size() == 2",
+                 str(Path(hdf5_file).resolve())],
+                cwd=temporary,
+                check=True,
+            )
 
 
 if __name__ == "__main__":

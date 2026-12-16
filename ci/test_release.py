@@ -37,9 +37,49 @@ class ReleaseTests(unittest.TestCase):
                     "salinepy-1.2.3.dist-info/METADATA",
                     "Metadata-Version: 2.1\nName: SalinePy\nVersion: 1.2.3\n",
                 )
+                archive.writestr("salinepy-1.2.3.dist-info/WHEEL", "Tag: cp38-abi3-linux_x86_64\n")
+                archive.writestr("salinepy-1.2.3.dist-info/licenses/LICENSE", "Test license\n")
+                archive.writestr("_SalinePy.abi3.so", b"")
             check_metadata(wheel, "1.2.3")
             with self.assertRaises(ValueError):
                 check_metadata(wheel, "1.2.4")
+
+    def test_wheel_abi_tag(self):
+        for tag in ("py3-none-any", "cp39-cp39-linux_x86_64", "cp39-abi3-linux_x86_64"):
+            with self.subTest(tag=tag), tempfile.TemporaryDirectory() as temporary:
+                wheel = Path(temporary) / "salinepy.whl"
+                with zipfile.ZipFile(wheel, "w") as archive:
+                    archive.writestr("salinepy-1.2.3.dist-info/METADATA",
+                                     "Name: SalinePy\nVersion: 1.2.3\n")
+                    archive.writestr("salinepy-1.2.3.dist-info/WHEEL", f"Tag: {tag}\n")
+                    archive.writestr("salinepy-1.2.3.dist-info/licenses/LICENSE", "Test license\n")
+                    archive.writestr("_SalinePy.abi3.so", b"")
+                with self.assertRaisesRegex(ValueError, "cp38-abi3"):
+                    check_metadata(wheel, "1.2.3")
+
+    def test_wheel_license(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            wheel = Path(temporary) / "salinepy.whl"
+            with zipfile.ZipFile(wheel, "w") as archive:
+                archive.writestr("salinepy-1.2.3.dist-info/METADATA",
+                                 "Name: SalinePy\nVersion: 1.2.3\n")
+                archive.writestr("salinepy-1.2.3.dist-info/WHEEL", "Tag: cp38-abi3-linux_x86_64\n")
+                archive.writestr("_SalinePy.abi3.so", b"")
+            with self.assertRaisesRegex(ValueError, "license"):
+                check_metadata(wheel, "1.2.3")
+
+    def test_wheel_extension_filename(self):
+        for module in ("_SalinePy.abi3-darwin.so", "_SalinePy.abi3-x86_64-linux-gnu.so"):
+            with self.subTest(module=module), tempfile.TemporaryDirectory() as temporary:
+                wheel = Path(temporary) / "salinepy.whl"
+                with zipfile.ZipFile(wheel, "w") as archive:
+                    archive.writestr("salinepy-1.2.3.dist-info/METADATA",
+                                     "Name: SalinePy\nVersion: 1.2.3\n")
+                    archive.writestr("salinepy-1.2.3.dist-info/WHEEL", "Tag: cp38-abi3-linux_x86_64\n")
+                    archive.writestr("salinepy-1.2.3.dist-info/licenses/LICENSE", "Test license\n")
+                    archive.writestr(module, b"")
+                with self.assertRaisesRegex(ValueError, "extension filename"):
+                    check_metadata(wheel, "1.2.3")
 
     def test_missing_wheels(self):
         with tempfile.TemporaryDirectory() as temporary:

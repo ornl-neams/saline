@@ -181,9 +181,11 @@ Python Wrappers are generated using [SWIG-4.2.1](https://www.swig.org/download.h
 
 In principal earlier versions of SWIG may be used with a few constraints. Python versions 3.9 and later require SWIG version greater than 4.1.0.
 
-The selected Python interpreter needs the `build` package and virtual-environment
-support (`venv`/`ensurepip`). The wheel backend installs setuptools in a temporary,
-isolated build environment. Dependencies may be installed via pip or conda/mamba.
+CMake uses the selected Python interpreter and its stable-ABI development headers
+to compile the extension. Wheel creation additionally needs the `build` package;
+the `scikit-build-core>=0.10` backend is installed in a temporary, isolated build
+environment. Python tests need virtual-environment support (`venv`/`ensurepip`).
+Dependencies may be installed via pip or conda/mamba.
 
 For convenience, user's can utilize conda and this [environment yaml](./ci/build_env.yml) to get started. Not all packages listed therein are required simply for building.
 
@@ -213,10 +215,20 @@ as Visual Studio, Xcode, and Ninja Multi-Config use
 configuration has its own packaging cache. Windows Debug builds require a
 compatible Python debug runtime/toolchain.
 
-Wheel creation links the CMake-built core objects, honoring the selected build
-configuration and optional HDF5 support. SWIG reruns when its interface or public
-headers change; wheels rebuild when their inputs change. Wheel creation does not
-install SalinePy into the active Python environment. CTest installs the wheel into
+The `SalinePy` target builds the extension without assembling a wheel. CMake's
+`Python_add_library(... USE_SABI 3.8 WITH_SOABI)` manages compilation, Python
+linkage, and extension naming. It links the CMake-built core objects, honoring
+the selected toolchain, configuration, SDK, and optional HDF5 support.
+
+`SalinePy_wheel` uses scikit-build-core to assemble that already-built extension
+and the generated `SalinePy.py` proxy into a `cp38-abi3` wheel. Its packaging-only
+CMake project performs no compilation. Package metadata lives in
+`src/python/pyproject.toml.in`, with the version supplied by the CMake project.
+
+SWIG reruns when its interface or public headers change; CMake recompiles and
+relinks the extension as needed, and wheels rebuild when their inputs change.
+Wheel creation does not install SalinePy into the active Python environment.
+CTest installs the wheel into
 a temporary virtual environment and runs the Python functional tests there.
 For an explicit local installation, use `python -m pip install /path/to/wheel.whl`.
 
