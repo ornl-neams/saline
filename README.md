@@ -61,7 +61,7 @@ For individuals wanting to compile the code from source, below are the tested re
 
 ## Requirements
 * C++17-capable compiler
-* CMake 3.20 or newer for direct configuration; 3.28 or newer for `CMakePresets.json`
+* CMake 3.28 or newer
 * Git 2.15+ (Recommended)
 
 ## Configuration and Compilation
