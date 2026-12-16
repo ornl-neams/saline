@@ -5,27 +5,22 @@
 ################################################################################
 message("Configuring Saline libary tests")
 
-# Declare what googletest to use
-# TODO decide if this should only happen after running findGtest
-find_package(GTest)
-if(NOT ${GTest_FOUND})
-  message("Warning: Required pacakge GTest not found! Attempting to build from source")
+# Prefer an installed GoogleTest; otherwise fetch the existing supported version.
+find_package(GTest QUIET)
+if(NOT GTest_FOUND)
+  message(STATUS "GoogleTest not found; building from source")
   include(FetchContent)
   FetchContent_Declare(
     googletest
     GIT_REPOSITORY https://github.com/google/googletest.git
     GIT_TAG release-1.12.1
+    EXCLUDE_FROM_ALL
   )
   # For Windows: Prevent overriding the parent project's compiler/linker settings
   set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
-  FetchContent_GetProperties(googletest)
-  if( NOT googletest_POPULATED)
-    FetchContent_Populate(googletest)
-    #There are simpler ways, this way allows for excluding Gtest from the install
-    add_subdirectory(${googletest_SOURCE_DIR} ${googletest_BINARY_DIR} EXCLUDE_FROM_ALL)
-  endif()
-  include(GoogleTest)
+  FetchContent_MakeAvailable(googletest)
 endif()
+include(GoogleTest)
 
 # Project specific debug module
 add_executable(tstsaline_bug tstsaline_bug.cc)
