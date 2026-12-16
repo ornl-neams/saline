@@ -60,8 +60,8 @@ The Data_Store has a convenience class `View` to insulate Data_Store access.
 For individuals wanting to compile the code from source, below are the tested requirements and configurations.
 
 ## Requirements
-* C/C++ compiler C++11 compliant/capable
-* CMake 3.23 or newer
+* C++17-capable compiler
+* CMake 3.20 or newer for direct configuration; 3.28 or newer for `CMakePresets.json`
 * Git 2.15+ (Recommended)
 
 ## Configuration and Compilation
@@ -181,7 +181,9 @@ Python Wrappers are generated using [SWIG-4.2.1](https://www.swig.org/download.h
 
 In principal earlier versions of SWIG may be used with a few constraints. Python versions 3.9 and later require SWIG version greater than 4.1.0.
 
-Additionally, the python packages 'build' and 'setuptools' must be installed. This may be done via pip or conda/mamba.
+The selected Python interpreter needs the `build` package and virtual-environment
+support (`venv`/`ensurepip`). The wheel backend installs setuptools in a temporary,
+isolated build environment. Dependencies may be installed via pip or conda/mamba.
 
 For convenience, user's can utilize conda and this [environment yaml](./ci/build_env.yml) to get started. Not all packages listed therein are required simply for building.
 
@@ -197,7 +199,38 @@ To enable Python, pass the option `-Dsaline_ENABLE_Python:BOOL=ON` as in:
     cmake --build ${saline_bld}
 ```
 
-This should result in having a Python wheel file created at `${saline_bld}/src/python/dist/salinepy*.whl`. Locally built wheels are suitable for the build machine or a substantially similar environment. Release CI repairs and smoke-tests wheels for distribution through the project's Python package registry (see below).
+With tests enabled, a normal build also prepares the wheel used by Python tests.
+To build a wheel explicitly (including when tests are disabled):
+
+```sh
+cmake --build "${saline_bld}" --target SalinePy_wheel --config Release
+```
+
+Single-configuration generators place wheels at
+`${saline_bld}/src/python/dist/salinepy*.whl`. Multi-configuration generators such
+as Visual Studio, Xcode, and Ninja Multi-Config use
+`${saline_bld}/src/python/dist/Release/salinepy*.whl` (or `Debug`, etc.). Each
+configuration has its own packaging cache. Windows Debug builds require a
+compatible Python debug runtime/toolchain.
+
+Wheel creation links the CMake-built core objects, honoring the selected build
+configuration and optional HDF5 support. SWIG reruns when its interface or public
+headers change; wheels rebuild when their inputs change. Wheel creation does not
+install SalinePy into the active Python environment. CTest installs the wheel into
+a temporary virtual environment and runs the Python functional tests there.
+For an explicit local installation, use `python -m pip install /path/to/wheel.whl`.
+
+The `saline_python` install component copies a built wheel into
+`<prefix>/include/saline/python/dist`. If no wheel has been built, native
+installation can still proceed.
+
+On macOS, use `CMAKE_OSX_DEPLOYMENT_TARGET` to set the minimum supported OS for
+both the native objects and wheel. Without an explicit target, the wheel uses
+the build host's OS version.
+
+Locally built wheels are suitable for the build machine or a substantially
+similar environment. Release CI repairs and smoke-tests wheels for distribution
+through the project's Python package registry (see below).
 
 See [Python package](./src/python/README.md) for a simple usage pattern.
 

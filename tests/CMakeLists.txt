@@ -68,9 +68,12 @@ if( ${PROJECT_NAME}_ENABLE_hdf5 )
 endif()
 
 if( saline_ENABLE_Python )
-  find_package(Python COMPONENTS Interpreter)
-  configure_file(tstSalinePython.py ${CMAKE_CURRENT_BINARY_DIR}/tstSalinePython.py COPYONLY)
-  add_test(NAME tstSalinePython COMMAND ${Python_EXECUTABLE} -m unittest tstSalinePython.py)
+  get_target_property(SalinePy_WHEEL_DIR SalinePy SALINE_WHEEL_DIR)
+  get_target_property(SalinePy_PYTHON_EXECUTABLE SalinePy SALINE_PYTHON_EXECUTABLE)
+  add_test(NAME tstSalinePython
+    COMMAND "${SalinePy_PYTHON_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/run_python_tests.py"
+      "${SalinePy_WHEEL_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/tstSalinePython.py"
+  )
 endif()
 
 # Fortran wrapper tests
