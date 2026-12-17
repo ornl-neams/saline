@@ -11,8 +11,4 @@ set(CMAKE_CXX_COMPILER cl)
 # Fortran via Intel ifort
 set(CMAKE_Fortran_COMPILER ifort)
 
-# Optional but wise: tell CMake we are using MSVC-like ABI
-set(CMAKE_C_COMPILER_ID MSVC)
-set(CMAKE_CXX_COMPILER_ID MSVC)
-
 # Don't touch build type, standards, etc. Those belong in project/presets.

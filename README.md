@@ -65,6 +65,83 @@ For individuals wanting to compile the code from source, below are the tested re
 * Git 2.15+ (Recommended)
 
 ## Configuration and Compilation
+### Windows Presets (Recommended)
+
+Run these commands from the repository root in PowerShell. Install Visual Studio
+2022 (the Build Tools edition is sufficient) with the **Desktop development with
+C++** workload and a Windows SDK, plus CMake 3.28+ and Git. These presets select
+the x64 VS 2022 toolchain explicitly, even if a newer Visual Studio is installed;
+no developer-shell activation or Ninja installation is needed.
+
+Initialize the bundled dependency, then configure, build, and test:
+
+```powershell
+git submodule update --init --recursive
+cmake --workflow --preset win-release
+```
+
+The workflow is equivalent to these individual commands:
+
+```powershell
+cmake --preset win-release
+cmake --build --preset win-release
+ctest --preset win-release
+```
+
+Use `win-debug` for the corresponding Debug workflow. A `win-relwithdebinfo`
+configure/build/test preset is also available. Each `win-*` preset has its own
+`build/<preset>` directory, so existing builds elsewhere are left alone.
+The native presets enable C++ tests and DLL exports and disable the optional
+Python and Fortran bindings. Install the native Release build with:
+
+```powershell
+cmake --install build/win-release --config Release --component saline_native
+```
+
+The default install prefix is `install/win-release`. Tests include installing
+and relocating the native library, then compiling and running a separate consumer.
+GoogleTest is downloaded during initial configuration unless already installed.
+
+#### Python Wheel
+
+The `win-python-release` preset additionally builds and tests the Python wheel.
+Use a 64-bit CPython installation with its development headers and libraries.
+One-time environment setup:
+
+```powershell
+python -m venv .venv
+. .\.venv\Scripts\Activate.ps1
+python -m pip install cmake==3.31.6 build swig
+```
+
+For subsequent builds, activate the environment and run:
+
+```powershell
+. .\.venv\Scripts\Activate.ps1
+cmake --workflow --preset win-python-release
+```
+
+CMake 3.31.6 is a verified stable version, not an additional project minimum.
+The locally installed CMake 4.4.0-rc3 failed stable-ABI Python discovery even with
+the required development files present. Installing CMake in `.venv` avoids changing
+the system installation. Native-only builds also passed with that release candidate.
+If changing CMake versions or Python environments in an existing build directory,
+run `cmake --preset win-python-release --fresh` before rerunning the workflow.
+
+Wheels are written to `build/win-python-release/src/python/dist/Release/`.
+CTest installs the wheel in a separate temporary environment before testing it.
+Fortran remains disabled; the explicit `win-ifort-*` presets still require an
+Intel Fortran installation and its initialized compiler environment. Those presets
+also enable Python by default. Windows Fortran builds have not been verified here.
+
+The same workflow commands can be used by CI after provisioning these tools.
+The current Windows CI job has not yet been migrated; adopting
+`win-python-release` also requires updating its install and wheel-repair input
+paths from `build/` to `build/win-python-release/`. Wheel repair and release
+publishing remain separate from the local build workflow.
+
+### Other Configurations
+
 The Paths used below, `$HOME/saline` and `$HOME/saline/build`, are totally arbitrary. Feel free to chose paths that work for your workflow.
 
 * Obtain local copy of source code
@@ -83,19 +160,10 @@ The Paths used below, `$HOME/saline` and `$HOME/saline/build`, are totally arbit
     cmake \
       -DBUILD_SHARED_LIBS:BOOL=ON \
       -DCMAKE_BUILD_TYPE:STRING=RELEASE \
-      -Dsaline_ENABLE_TESTS:BOOL=ON \
+      -Dsaline_ENABLE_tests:BOOL=ON \
       -S ${saline_src} \
       -B ${saline_bld}
     cmake --build ${saline_bld}
-  ```
-  * Windows
-  ```
-    cmake \
-      -DBUILD_SHARED_LIBS:BOOL=ON \
-      -DCMAKE_WINDOWS_EXPORT_ALL_SYMBOLS=BOOL=TRUE \
-      -S ${saline_src} \
-      -B ${saline_bld}
-    cmake --build ${saline_bld} --target ALL_BUILD --config RELEASE
   ```
   * Additional Saline specific configuration options will be covered as they are added.
 * Run tests using `ctest --test-dir ${saline_bld}`
@@ -108,7 +176,7 @@ The Paths used below, `$HOME/saline` and `$HOME/saline/build`, are totally arbit
   >Note:: Testing is enabled by default and has a dependency on[googletest](https://github.com/google/googletest).
   Cmake resolves this dependency at configuration time using [FetchContent](https://cmake.org/cmake/help/v3.16/module/FetchContent.html).
 
-  The option `-Dsaline_ENABLE_TESTS:BOOL=OFF` will disable testing if desired.
+  The option `-Dsaline_ENABLE_tests:BOOL=OFF` will disable testing if desired.
 
 ### Installing and Using the Native Library
 
@@ -169,7 +237,7 @@ To enable Fortran, pass the option `-Dsaline_ENABLE_Fortran:BOOL=ON` as in:
     cmake \
       -DBUILD_SHARED_LIBS:BOOL=ON \
       -DCMAKE_BUILD_TYPE:STRING=RELEASE \
-      -Dsaline_ENABLE_TESTS:BOOL=ON \
+      -Dsaline_ENABLE_tests:BOOL=ON \
       -Dsaline_ENABLE_Fortran:BOOL=ON \
       -S ${saline_src} \
       -B ${saline_bld}
@@ -194,7 +262,7 @@ To enable Python, pass the option `-Dsaline_ENABLE_Python:BOOL=ON` as in:
     cmake \
       -DBUILD_SHARED_LIBS:BOOL=ON \
       -DCMAKE_BUILD_TYPE:STRING=RELEASE \
-      -Dsaline_ENABLE_TESTS:BOOL=ON \
+      -Dsaline_ENABLE_tests:BOOL=ON \
       -Dsaline_ENABLE_Python:BOOL=ON \
       -S ${saline_src} \
       -B ${saline_bld}

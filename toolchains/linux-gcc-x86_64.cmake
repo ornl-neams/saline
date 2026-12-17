@@ -8,6 +8,7 @@ set(CMAKE_SYSTEM_PROCESSOR x86_64)
 set(CMAKE_C_COMPILER gcc)
 set(CMAKE_CXX_COMPILER g++)
 set(CMAKE_Fortran_COMPILER gfortran)
+set(CMAKE_Fortran_FLAGS_INIT "-ffree-line-length-none")
 
 # Optional: if you have versioned GCC, pin them:
 # set(CMAKE_C_COMPILER gcc-13)
