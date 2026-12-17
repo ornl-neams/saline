@@ -3,7 +3,7 @@
 #             SALINE TriBITS Project and Package CMakeLists.txt File           #
 #             Molten Salt Thermophysical Properties Interpolation              #
 ################################################################################
-cmake_minimum_required(VERSION 3.16 FATAL_ERROR)
+cmake_minimum_required(VERSION 3.28 FATAL_ERROR)
 
 #First pass automated version increment
 project(saline
@@ -22,6 +22,10 @@ option(${PROJECT_NAME}_ENABLE_tests "Build tests" ON)
 option(${PROJECT_NAME}_ENABLE_hdf5 "Use hdf5" OFF)
 option(${PROJECT_NAME}_ENABLE_Fortran "Build Fortran bindings" ON)
 option(${PROJECT_NAME}_ENABLE_Python "Build Python bindings" ON)
+
+if(saline_ENABLE_hdf5)
+  enable_language(C)
+endif()
 
 # Configure jsons
 add_subdirectory(thirdparty)

@@ -5,27 +5,22 @@
 ################################################################################
 message("Configuring Saline libary tests")
 
-# Declare what googletest to use
-# TODO decide if this should only happen after running findGtest
-find_package(GTest)
-if(NOT ${GTest_FOUND})
-  message("Warning: Required pacakge GTest not found! Attempting to build from source")
+# Prefer an installed GoogleTest; otherwise fetch the existing supported version.
+find_package(GTest QUIET)
+if(NOT GTest_FOUND)
+  message(STATUS "GoogleTest not found; building from source")
   include(FetchContent)
   FetchContent_Declare(
     googletest
     GIT_REPOSITORY https://github.com/google/googletest.git
     GIT_TAG release-1.12.1
+    EXCLUDE_FROM_ALL
   )
   # For Windows: Prevent overriding the parent project's compiler/linker settings
   set(gtest_force_shared_crt ON CACHE BOOL "" FORCE)
-  FetchContent_GetProperties(googletest)
-  if( NOT googletest_POPULATED)
-    FetchContent_Populate(googletest)
-    #There are simpler ways, this way allows for excluding Gtest from the install
-    add_subdirectory(${googletest_SOURCE_DIR} ${googletest_BINARY_DIR} EXCLUDE_FROM_ALL)
-  endif()
-  include(GoogleTest)
+  FetchContent_MakeAvailable(googletest)
 endif()
+include(GoogleTest)
 
 # Project specific debug module
 add_executable(tstsaline_bug tstsaline_bug.cc)
@@ -68,9 +63,16 @@ if( ${PROJECT_NAME}_ENABLE_hdf5 )
 endif()
 
 if( saline_ENABLE_Python )
-  find_package(Python COMPONENTS Interpreter)
-  configure_file(tstSalinePython.py ${CMAKE_CURRENT_BINARY_DIR}/tstSalinePython.py COPYONLY)
-  add_test(NAME tstSalinePython COMMAND ${Python_EXECUTABLE} -m unittest tstSalinePython.py)
+  get_target_property(SalinePy_WHEEL_DIR SalinePy SALINE_WHEEL_DIR)
+  get_target_property(SalinePy_PYTHON_EXECUTABLE SalinePy SALINE_PYTHON_EXECUTABLE)
+  set(python_test_args "${SalinePy_WHEEL_DIR}" "${CMAKE_CURRENT_SOURCE_DIR}/tstSalinePython.py")
+  if(saline_ENABLE_hdf5)
+    list(APPEND python_test_args "${CMAKE_CURRENT_SOURCE_DIR}/tsth5.h5")
+  endif()
+  add_test(NAME tstSalinePython
+    COMMAND "${SalinePy_PYTHON_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/run_python_tests.py"
+      ${python_test_args}
+  )
 endif()
 
 # Fortran wrapper tests
@@ -82,3 +84,10 @@ if( saline_ENABLE_Fortran )
   add_test(NAME tstthermophysical_properties COMMAND tstthermophysical_properties)
   target_link_libraries(tstthermophysical_properties ForSaline saline-cpp nlohmann_json::nlohmann_json)
 endif()
+
+# Exercise the public package separately from the build-tree object libraries.
+configure_file(install/check_install.cmake.in check_install.cmake @ONLY)
+add_test(NAME saline_installed_consumer
+  COMMAND ${CMAKE_COMMAND} "-Dconfig=$<CONFIG>"
+    -P "${CMAKE_CURRENT_BINARY_DIR}/check_install.cmake"
+)

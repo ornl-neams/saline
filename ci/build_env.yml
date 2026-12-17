@@ -2,9 +2,9 @@ name: saline_39
 channels:
   - conda-forge
 dependencies:
-  - cmake=3.23
+  - cmake>=3.28
   - python=3.9
   - swig=4.2.1
-  - setuptools
+  - python-build
   - twine
   - hdf5
