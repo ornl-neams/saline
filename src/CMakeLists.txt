@@ -5,13 +5,24 @@
 ################################################################################
 message("Configuring Saline library")
 
+include(GNUInstallDirs)
+
 add_library(${PROJECT_NAME} SHARED)
+add_library(saline::saline ALIAS saline)
+target_compile_features(saline PUBLIC cxx_std_17)
+target_include_directories(saline PUBLIC
+  "$<BUILD_INTERFACE:${saline_SOURCE_DIR}/include>"
+  "$<BUILD_INTERFACE:${CMAKE_CURRENT_BINARY_DIR}/cpp>"
+  "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>"
+  "$<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}/${PROJECT_NAME}>"
+)
 set(public_headers
     ${saline_SOURCE_DIR}/include/utils.hh
     ${saline_SOURCE_DIR}/include/data_store.hh
     ${saline_SOURCE_DIR}/include/default_data_store.hh
     ${saline_SOURCE_DIR}/include/r_kister_data_store.hh
     ${saline_SOURCE_DIR}/include/thermophysical_properties.hh
+    ${CMAKE_CURRENT_BINARY_DIR}/cpp/saline-cpp_export.h
     )
 set_target_properties(${PROJECT_NAME} PROPERTIES POSITION_INDEPENDENT_CODE TRUE
   PUBLIC_HEADER
@@ -44,17 +55,19 @@ if( ${PROJECT_NAME}_ENABLE_Python )
 endif()
 
 # Install the library
-include(GNUInstallDirs)
-
 install(TARGETS ${PROJECT_NAME}
   EXPORT ${PROJECT_NAME}Targets
+  RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR} COMPONENT saline_native
+  LIBRARY DESTINATION ${CMAKE_INSTALL_LIBDIR} COMPONENT saline_native
+  ARCHIVE DESTINATION ${CMAKE_INSTALL_LIBDIR} COMPONENT saline_native
   PUBLIC_HEADER DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}/${PROJECT_NAME}
-  INCLUDES DESTINATION ${CMAKE_INSTALL_INCLUDEDIR}
+    COMPONENT saline_native
   )
 install(EXPORT ${PROJECT_NAME}Targets
   FILE "${PROJECT_NAME}Targets.cmake"
   NAMESPACE ${PROJECT_NAME}::
   DESTINATION cmake
+  COMPONENT saline_native
 )
 
 include(CMakePackageConfigHelpers)
@@ -62,7 +75,7 @@ include(CMakePackageConfigHelpers)
 # generate the version file for the config file
 write_basic_package_version_file(
     "${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_NAME}ConfigVersion.cmake"
-    VERSION "${version}"
+    VERSION "${PROJECT_VERSION}"
     COMPATIBILITY AnyNewerVersion
 )
 # create config file
@@ -75,4 +88,5 @@ install(FILES
     "${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_NAME}Config.cmake"
     "${CMAKE_CURRENT_BINARY_DIR}/${PROJECT_NAME}ConfigVersion.cmake"
     DESTINATION cmake
+    COMPONENT saline_native
 )

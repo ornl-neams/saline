@@ -78,11 +78,11 @@ build_windows:
       -Dsaline_ENABLE_Fortran=OFF
       -Dsaline_ENABLE_Python=ON
       -DCMAKE_WINDOWS_EXPORT_ALL_SYMBOLS=TRUE
-    - cmake --build "$CI_PROJECT_DIR/build" --target ALL_BUILD --config RELEASE
-    - cmake --build "$CI_PROJECT_DIR/build" --target SalinePy_wheel --config RELEASE
-    - ctest --build-config RELEASE --test-dir build
+    - cmake --build "$CI_PROJECT_DIR/build" --target ALL_BUILD --config Release
+    - cmake --build "$CI_PROJECT_DIR/build" --target SalinePy_wheel --config Release
+    - ctest --build-config Release --test-dir build
     - cmake --install build --prefix install --config Release
-    - $WHL_FILE = (Get-Item ${CI_PROJECT_DIR}\build\src\python\dist\*.whl).FullName
+    - $WHL_FILE = (Get-Item ${CI_PROJECT_DIR}\build\src\python\dist\Release\*.whl).FullName
     - delvewheel repair -w ${CI_PROJECT_DIR}/install/wheelhouse ${WHL_FILE}
     - python ci/check_wheels.py install/wheelhouse
     - New-Item -ItemType Directory -Force release-wheels/windows

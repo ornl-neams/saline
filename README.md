@@ -60,8 +60,8 @@ The Data_Store has a convenience class `View` to insulate Data_Store access.
 For individuals wanting to compile the code from source, below are the tested requirements and configurations.
 
 ## Requirements
-* C/C++ compiler C++11 compliant/capable
-* CMake 3.23 or newer
+* C++17-capable compiler
+* CMake 3.28 or newer
 * Git 2.15+ (Recommended)
 
 ## Configuration and Compilation
@@ -110,6 +110,48 @@ The Paths used below, `$HOME/saline` and `$HOME/saline/build`, are totally arbit
 
   The option `-Dsaline_ENABLE_TESTS:BOOL=OFF` will disable testing if desired.
 
+### Installing and Using the Native Library
+
+After building, install the native library, public headers, and CMake package:
+
+```sh
+cmake --install "${saline_bld}" --prefix /path/to/saline-install \
+  --component saline_native --config Release
+```
+
+The `saline_native` component can be installed without building a Python wheel.
+An install without `--component` continues to install all enabled components.
+
+In a separate CMake project:
+
+```cmake
+find_package(saline 0.4.0 CONFIG REQUIRED)
+add_executable(my_application main.cc)
+target_link_libraries(my_application PRIVATE saline::saline)
+```
+
+Configure that project with `-DCMAKE_PREFIX_PATH=/path/to/saline-install`.
+The target supplies the include directories and C++17 requirement. Both
+`#include <saline/thermophysical_properties.hh>` and the existing unqualified
+`#include <thermophysical_properties.hh>` style are supported. Package files
+remain in `<prefix>/cmake`, and the existing `AnyNewerVersion` version matching
+policy is retained.
+
+When Saline was built with Fortran support, a consumer that enables Fortran can
+link to `saline::fortran`. This target links the native library and supplies the
+installed `.f90` interface sources for compilation with the consumer's own
+compiler. GNU Fortran consumers need `-ffree-line-length-none` for these sources,
+as in the existing build presets.
+
+With tests enabled, `saline_installed_consumer` installs the native component
+into a private staging directory, moves it, and builds/runs separate C++ and
+(when enabled) Fortran consumers against that relocated installation:
+
+```sh
+ctest --test-dir "${saline_bld}" -C Release -R saline_installed_consumer \
+  --output-on-failure
+```
+
 ### Language Extension
 
 Wrappers are generated for the [`Thermophysical_Properties`](./src/thermophysical_properties.hh) and the [`Default_Data_Store`](./src/default_data_store.hh) classes.
@@ -139,7 +181,11 @@ Python Wrappers are generated using [SWIG-4.2.1](https://www.swig.org/download.h
 
 In principal earlier versions of SWIG may be used with a few constraints. Python versions 3.9 and later require SWIG version greater than 4.1.0.
 
-Additionally, the python packages 'build' and 'setuptools' must be installed. This may be done via pip or conda/mamba.
+CMake uses the selected Python interpreter and its stable-ABI development headers
+to compile the extension. Wheel creation additionally needs the `build` package;
+the `scikit-build-core>=0.10` backend is installed in a temporary, isolated build
+environment. Python tests need virtual-environment support (`venv`/`ensurepip`).
+Dependencies may be installed via pip or conda/mamba.
 
 For convenience, user's can utilize conda and this [environment yaml](./ci/build_env.yml) to get started. Not all packages listed therein are required simply for building.
 
@@ -155,7 +201,48 @@ To enable Python, pass the option `-Dsaline_ENABLE_Python:BOOL=ON` as in:
     cmake --build ${saline_bld}
 ```
 
-This should result in having a Python wheel file created at `${saline_bld}/src/python/dist/salinepy*.whl`. Locally built wheels are suitable for the build machine or a substantially similar environment. Release CI repairs and smoke-tests wheels for distribution through the project's Python package registry (see below).
+With tests enabled, a normal build also prepares the wheel used by Python tests.
+To build a wheel explicitly (including when tests are disabled):
+
+```sh
+cmake --build "${saline_bld}" --target SalinePy_wheel --config Release
+```
+
+Single-configuration generators place wheels at
+`${saline_bld}/src/python/dist/salinepy*.whl`. Multi-configuration generators such
+as Visual Studio, Xcode, and Ninja Multi-Config use
+`${saline_bld}/src/python/dist/Release/salinepy*.whl` (or `Debug`, etc.). Each
+configuration has its own packaging cache. Windows Debug builds require a
+compatible Python debug runtime/toolchain.
+
+The `SalinePy` target builds the extension without assembling a wheel. CMake's
+`Python_add_library(... USE_SABI 3.8 WITH_SOABI)` manages compilation, Python
+linkage, and extension naming. It links the CMake-built core objects, honoring
+the selected toolchain, configuration, SDK, and optional HDF5 support.
+
+`SalinePy_wheel` uses scikit-build-core to assemble that already-built extension
+and the generated `SalinePy.py` proxy into a `cp38-abi3` wheel. Its packaging-only
+CMake project performs no compilation. Package metadata lives in
+`src/python/pyproject.toml.in`, with the version supplied by the CMake project.
+
+SWIG reruns when its interface or public headers change; CMake recompiles and
+relinks the extension as needed, and wheels rebuild when their inputs change.
+Wheel creation does not install SalinePy into the active Python environment.
+CTest installs the wheel into
+a temporary virtual environment and runs the Python functional tests there.
+For an explicit local installation, use `python -m pip install /path/to/wheel.whl`.
+
+The `saline_python` install component copies a built wheel into
+`<prefix>/include/saline/python/dist`. If no wheel has been built, native
+installation can still proceed.
+
+On macOS, use `CMAKE_OSX_DEPLOYMENT_TARGET` to set the minimum supported OS for
+both the native objects and wheel. Without an explicit target, the wheel uses
+the build host's OS version.
+
+Locally built wheels are suitable for the build machine or a substantially
+similar environment. Release CI repairs and smoke-tests wheels for distribution
+through the project's Python package registry (see below).
 
 See [Python package](./src/python/README.md) for a simple usage pattern.
 

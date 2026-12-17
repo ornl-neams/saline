@@ -21,6 +21,17 @@ def check_metadata(wheel, expected):
         if len(metadata_files) != 1:
             raise ValueError(f"Expected one METADATA file in {wheel}")
         metadata = BytesParser().parsebytes(archive.read(metadata_files[0]))
+        wheel_metadata = metadata_files[0].rsplit("/", 1)[0] + "/WHEEL"
+        tags = BytesParser().parsebytes(archive.read(wheel_metadata)).get_all("Tag", [])
+        if not tags or any(not tag.startswith("cp38-abi3-") for tag in tags):
+            raise ValueError(f"Expected cp38-abi3 compatibility tags in {wheel}, got {tags}")
+        modules = [name for name in archive.namelist()
+                   if name.startswith("_SalinePy.") and name.endswith((".so", ".pyd"))]
+        if len(modules) != 1 or modules[0] not in ("_SalinePy.abi3.so", "_SalinePy.pyd"):
+            raise ValueError(f"Expected a portable ABI3 extension filename in {wheel}, got {modules}")
+        if not any(name.endswith((".dist-info/licenses/LICENSE", ".dist-info/LICENSE"))
+                   for name in archive.namelist()):
+            raise ValueError(f"Missing license in {wheel}")
     if (metadata["Name"] or "").lower() != "salinepy":
         raise ValueError(f"Unexpected package name in {wheel}: {metadata['Name']}")
     if expected and metadata["Version"] != expected:

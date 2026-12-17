@@ -1,0 +1,9 @@
+# Packaging-only project: all compilation belongs to the parent Saline build.
+cmake_minimum_required(VERSION 3.28)
+project(SalinePyWheel VERSION @PROJECT_VERSION@ LANGUAGES NONE)
+
+install(FILES
+  "$<TARGET_FILE:_SalinePy>"
+  "@CMAKE_CURRENT_BINARY_DIR@/SalinePy.py"
+  DESTINATION .
+)

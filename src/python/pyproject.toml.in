@@ -1,0 +1,23 @@
+[build-system]
+requires = ["scikit-build-core>=0.10"]
+build-backend = "scikit_build_core.build"
+
+[project]
+name = "SalinePy"
+version = "@PROJECT_VERSION@"
+description = "Python interface to Saline molten salt thermophysical properties"
+readme = "README.md"
+requires-python = ">=3.8,<4"
+authors = [{name = "Shane C. Henderson", email = "hendersonsc@ornl"}]
+
+[project.urls]
+Homepage = "https://code.ornl.gov/NEAMS/saline"
+
+[tool.scikit-build]
+minimum-version = "build-system.requires"
+cmake.version = ">=3.28"
+cmake.build-type = "$<IF:$<BOOL:$<CONFIG>>,$<CONFIG>,Release>"
+wheel.py-api = "cp38"
+wheel.packages = []
+wheel.license-files = ["LICENSE"]
+install.strip = false
