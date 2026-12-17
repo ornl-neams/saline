@@ -34,6 +34,7 @@ build_macos:
   rules:
     - if: '$CI_COMMIT_TAG =~ /^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/'
     - when: manual
+      allow_failure: true
   variables:
     GIT_SUBMODULE_STRATEGY: normal
   tags:
@@ -67,6 +68,11 @@ build_windows:
   needs:
     - job: validate_release
       optional: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+      when: manual
+      allow_failure: true
+    - when: on_success
   variables:
     GIT_SUBMODULE_STRATEGY: normal
   tags:
@@ -74,7 +80,12 @@ build_windows:
   script:
     - . $CI_PROJECT_DIR/ci/setup_env.ps1
     - . $CI_BUILDS_DIR/.venvs/saline/Scripts/activate.ps1
-    - cmake -S $CI_PROJECT_DIR -B build
+    - $PythonExe = python -c "import sys; print(sys.executable)"
+    - $PythonRoot = python -c "import sys; print(sys.prefix)"
+    - cmake -S "$CI_PROJECT_DIR" -B build
+      "-DPython_EXECUTABLE=$PythonExe"
+      "-DPython_INCLUDE_DIR=$PythonRoot/include"
+      "-DPython_SABI_LIBRARY=$PythonRoot/libs/python3.lib"
       -Dsaline_ENABLE_Fortran=OFF
       -Dsaline_ENABLE_Python=ON
       -DCMAKE_WINDOWS_EXPORT_ALL_SYMBOLS=TRUE
